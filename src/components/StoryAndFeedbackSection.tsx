@@ -138,15 +138,24 @@ export function StoryAndFeedbackSection() {
               {FOUNDERS.map((founder) => (
                 <div
                   key={founder.name}
-                  className="bg-white/95 border border-[#F1C6D8] rounded-xl p-5 space-y-1.5 shadow-xs"
+                  className="bg-white/95 border border-[#F1C6D8] rounded-xl overflow-hidden shadow-xs flex flex-col"
                 >
-                  <p className="text-xs font-semibold text-[#BA3E75] tabular-nums">
-                    {founder.index}
-                  </p>
-                  <h3 className="font-display text-xl font-semibold text-[#2D1D24]">
-                    {founder.name}
-                  </h3>
-                  <p className="text-xs leading-relaxed text-[#6B4A58]">{founder.role}</p>
+                  <div className="aspect-[3/4] w-full bg-[#FDF3F8] overflow-hidden border-b border-[#F7DCE7]">
+                    <img
+                      src={founder.imageUrl}
+                      alt={`${founder.name} — ${founder.role}`}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="p-5 space-y-1.5">
+                    <p className="text-xs font-semibold text-[#BA3E75] tabular-nums">
+                      {founder.index}
+                    </p>
+                    <h3 className="font-display text-xl font-semibold text-[#2D1D24]">
+                      {founder.name}
+                    </h3>
+                    <p className="text-xs leading-relaxed text-[#6B4A58]">{founder.role}</p>
+                  </div>
                 </div>
               ))}
             </div>

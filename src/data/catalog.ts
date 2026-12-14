@@ -13,21 +13,25 @@ export const FOUNDERS = [
     index: '01.',
     name: 'Ku Nur Batrisyia',
     role: 'Founder & Chief Executive Officer (CEO)',
+    imageUrl: '/assets/aistudio/IMG_0779_b3a5fb59.jpeg',
   },
   {
     index: '02.',
     name: 'Najla Arisya',
     role: 'Digital Creator & Brand Marketing Lead',
+    imageUrl: '/assets/aistudio/IMG_0780_1473d363.jpeg',
   },
   {
     index: '03.',
     name: 'Amelia Fazli',
     role: 'Creative & Visual Content Director',
+    imageUrl: '/assets/aistudio/IMG_0781_59802552.jpeg',
   },
   {
     index: '04.',
     name: 'Deena Batrisyia',
     role: 'Product Curation & Styling Lead',
+    imageUrl: '/assets/aistudio/IMG_0782_d5e2ad47.jpeg',
   },
 ];
 
