@@ -1,3 +1,5 @@
+export type PageView = 'home' | 'shop' | 'story' | 'feedback';
+
 export type ProductCategory =
   | 'Bunga Series'
   | 'Shimmer & Stripes'

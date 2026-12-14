@@ -6,14 +6,16 @@ import {
   HERO_VIDEO_URL,
   LOGO_IMAGE_URL,
 } from '../data/catalog';
+import type { PageView } from '../types/store';
 
 interface HeroSectionProps {
+  onNavigate: (page: PageView) => void;
   onOpenTrackOrder: () => void;
 }
 
-export function HeroSection({ onOpenTrackOrder }: HeroSectionProps) {
+export function HeroSection({ onNavigate, onOpenTrackOrder }: HeroSectionProps) {
   return (
-    <section id="top" className="relative overflow-hidden border-b border-[#F1C6D8]">
+    <section id="top" className="relative overflow-hidden">
       {/* Subtle decorative stars inspired by the Tudungs by Trisha logo */}
       <svg
         aria-hidden="true"
@@ -74,13 +76,14 @@ export function HeroSection({ onOpenTrackOrder }: HeroSectionProps) {
               </p>
 
               <div className="pt-2 flex flex-wrap items-center gap-5">
-                <a
-                  href="#catalog"
-                  className="inline-flex items-center gap-2.5 px-6 py-3 bg-[#D1568C] hover:bg-[#BA3E75] text-white text-sm font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D1568C]"
+                <button
+                  type="button"
+                  onClick={() => onNavigate('shop')}
+                  className="inline-flex items-center gap-2.5 px-6 py-3 bg-[#D1568C] hover:bg-[#BA3E75] text-white text-sm font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 shadow-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D1568C]"
                 >
                   <span>Shop the Catalog</span>
                   <ArrowRight className="w-4 h-4" />
-                </a>
+                </button>
 
                 <button
                   type="button"
@@ -93,7 +96,7 @@ export function HeroSection({ onOpenTrackOrder }: HeroSectionProps) {
             </div>
           </div>
 
-          {/* Right: Homepage Video Showcase + Highlight Portraits */}
+          {/* Right: Homepage Video Showcase + Best Seller Shawls */}
           <div className="lg:col-span-6 grid grid-cols-12 gap-4 items-stretch">
             <div className="col-span-7 flex flex-col">
               <div className="relative flex-1 aspect-[9/16] max-h-[520px] w-full bg-[#2D1D24] rounded-xl overflow-hidden border-2 border-[#F5C7DA] shadow-sm">
@@ -119,8 +122,12 @@ export function HeroSection({ onOpenTrackOrder }: HeroSectionProps) {
                 Best Seller Shawls
               </p>
 
-              <a href="#catalog" className="group flex-1 flex flex-col">
-                <div className="flex-1 aspect-square bg-white rounded-xl overflow-hidden border-2 border-[#BCE0E2] shadow-sm">
+              <button
+                type="button"
+                onClick={() => onNavigate('shop')}
+                className="group flex-1 flex flex-col text-left cursor-pointer"
+              >
+                <div className="flex-1 aspect-square bg-white rounded-xl overflow-hidden border-2 border-[#BCE0E2] shadow-sm w-full">
                   <img
                     src={HERO_SECONDARY_IMAGE}
                     alt="Best seller Bunga Electric cobalt floral shawl"
@@ -130,10 +137,14 @@ export function HeroSection({ onOpenTrackOrder }: HeroSectionProps) {
                 <p className="text-xs text-[#2D1D24] group-hover:text-[#BA3E75] pt-1.5 font-medium truncate transition-colors">
                   Bunga Electric
                 </p>
-              </a>
+              </button>
 
-              <a href="#catalog" className="group flex-1 flex flex-col">
-                <div className="flex-1 aspect-square bg-white rounded-xl overflow-hidden border-2 border-[#F3D8A8] shadow-sm">
+              <button
+                type="button"
+                onClick={() => onNavigate('shop')}
+                className="group flex-1 flex flex-col text-left cursor-pointer"
+              >
+                <div className="flex-1 aspect-square bg-white rounded-xl overflow-hidden border-2 border-[#F3D8A8] shadow-sm w-full">
                   <img
                     src={HERO_TERTIARY_IMAGE}
                     alt="Best seller Bunga Maisarah pastel pink shawl"
@@ -143,7 +154,7 @@ export function HeroSection({ onOpenTrackOrder }: HeroSectionProps) {
                 <p className="text-xs text-[#2D1D24] group-hover:text-[#BA3E75] pt-1.5 font-medium truncate transition-colors">
                   Bunga Maisarah
                 </p>
-              </a>
+              </button>
             </div>
           </div>
         </div>

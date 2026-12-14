@@ -86,16 +86,16 @@ export function CatalogSection({
   };
 
   return (
-    <section id="catalog" className="py-16 lg:py-20 border-b border-[#F1C6D8]">
+    <section id="catalog" className="py-12 lg:py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-[#F1C6D8]">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#4E868B]">
               Products
             </p>
-            <h2 className="font-display text-3xl sm:text-4xl text-[#2D1D24] mt-1.5">
+            <h1 className="font-display text-3xl sm:text-4xl text-[#2D1D24] mt-1.5">
               Signature Shawls &amp; Colour Drops
-            </h2>
+            </h1>
           </div>
           <p className="text-sm text-[#6B4A58] tabular-nums">
             Showing {filteredProducts.length} of {PRODUCTS.length} pieces

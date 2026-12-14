@@ -1,15 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CartDrawer } from './components/CartDrawer';
 import { CatalogSection, type CategoryFilter, type FabricFilter } from './components/CatalogSection';
 import { CheckoutModal } from './components/CheckoutModal';
+import { FeedbackSection } from './components/FeedbackSection';
 import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
 import { Navbar } from './components/Navbar';
 import { OrdersModal } from './components/OrdersModal';
 import { ProductDetailModal } from './components/ProductDetailModal';
-import { StoryAndFeedbackSection } from './components/StoryAndFeedbackSection';
+import { StorySection } from './components/StorySection';
 import { useStore } from './hooks/useStore';
-import type { Product, ProductShade } from './types/store';
+import type { PageView, Product, ProductShade } from './types/store';
+
+function getInitialPage(): PageView {
+  if (typeof window === 'undefined') return 'home';
+  const hash = window.location.hash.replace('#', '');
+  if (hash === 'shop' || hash === 'catalog') return 'shop';
+  if (hash === 'story') return 'story';
+  if (hash === 'feedback') return 'feedback';
+  return 'home';
+}
 
 export default function App() {
   const {
@@ -31,6 +41,7 @@ export default function App() {
     placeOrder,
   } = useStore();
 
+  const [activePage, setActivePage] = useState<PageView>(getInitialPage);
   const [category, setCategory] = useState<CategoryFilter>('All');
   const [fabric, setFabric] = useState<FabricFilter>('All');
   const [bagOpen, setBagOpen] = useState(false);
@@ -41,6 +52,23 @@ export default function App() {
     shadeId?: string;
   }>({ product: null });
 
+  const navigateTo = (page: PageView) => {
+    setActivePage(page);
+    if (typeof window !== 'undefined') {
+      const nextHash = page === 'home' ? '' : `#${page}`;
+      window.history.replaceState(null, '', `${window.location.pathname}${nextHash}`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setActivePage(getInitialPage());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   const handleQuickAdd = (product: Product, shade: ProductShade, size: string) => {
     addToCart(product, shade, size, 1);
     setBagOpen(true);
@@ -49,40 +77,46 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col trisha-canvas-bg text-[#2D1D24]">
       <Navbar
+        activePage={activePage}
         bagCount={summary.itemCount}
+        onNavigate={(page) => {
+          if (page === 'shop') {
+            setCategory('All');
+            setFabric('All');
+          }
+          navigateTo(page);
+        }}
         onOpenBag={() => setBagOpen(true)}
         onOpenTrackOrder={() => setOrdersOpen(true)}
-        onSelectCategoryLink={(cat) => {
-          setCategory(cat);
-          setFabric('All');
-        }}
       />
 
       <main className="flex-1">
-        <HeroSection onOpenTrackOrder={() => setOrdersOpen(true)} />
+        {activePage === 'home' && (
+          <HeroSection
+            onNavigate={navigateTo}
+            onOpenTrackOrder={() => setOrdersOpen(true)}
+          />
+        )}
 
-        <CatalogSection
-          category={category}
-          fabric={fabric}
-          wishlist={wishlist}
-          onCategoryChange={setCategory}
-          onFabricChange={setFabric}
-          onToggleWishlist={toggleWishlist}
-          onQuickAdd={handleQuickAdd}
-          onOpenDetail={(product, shadeId) => setDetailState({ product, shadeId })}
-        />
+        {activePage === 'shop' && (
+          <CatalogSection
+            category={category}
+            fabric={fabric}
+            wishlist={wishlist}
+            onCategoryChange={setCategory}
+            onFabricChange={setFabric}
+            onToggleWishlist={toggleWishlist}
+            onQuickAdd={handleQuickAdd}
+            onOpenDetail={(product, shadeId) => setDetailState({ product, shadeId })}
+          />
+        )}
 
-        <StoryAndFeedbackSection />
+        {activePage === 'story' && <StorySection />}
+
+        {activePage === 'feedback' && <FeedbackSection />}
       </main>
 
-      <Footer
-        orderCount={orders.length}
-        onSelectCategory={(cat) => {
-          setCategory(cat);
-          setFabric('All');
-        }}
-        onOpenOrders={() => setOrdersOpen(true)}
-      />
+      <Footer />
 
       <ProductDetailModal
         product={detailState.product}

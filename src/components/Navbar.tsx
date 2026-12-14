@@ -1,22 +1,38 @@
-import { Menu, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useState } from 'react';
 import { LOGO_IMAGE_URL } from '../data/catalog';
+import type { PageView } from '../types/store';
 
 interface NavbarProps {
+  activePage: PageView;
   bagCount: number;
+  onNavigate: (page: PageView) => void;
   onOpenBag: () => void;
   onOpenTrackOrder: () => void;
-  onSelectCategoryLink: (category: 'All') => void;
 }
 
+const NAV_PAGES: { id: PageView; label: string }[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'shop', label: 'Shop All' },
+  { id: 'story', label: 'About Us' },
+  { id: 'feedback', label: 'Feedback' },
+];
+
 export function Navbar({
+  activePage,
   bagCount,
+  onNavigate,
   onOpenBag,
   onOpenTrackOrder,
-  onSelectCategoryLink,
 }: NavbarProps) {
   const [bannerDismissed, setBannerDismissed] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navItemClass = (page: PageView) =>
+    `underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+      activePage === page
+        ? 'text-[#BA3E75] font-semibold underline'
+        : 'text-[#6B4A58] hover:text-[#BA3E75] hover:underline'
+    }`;
 
   return (
     <>
@@ -41,9 +57,10 @@ export function Navbar({
       <header className="sticky top-0 z-40 bg-[#FDF3F8]/95 backdrop-blur-md border-b border-[#F1C6D8]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Brand Wordmark with Logo Mark */}
-          <a
-            href="#top"
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D1568C]"
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D1568C]"
           >
             <img
               src={LOGO_IMAGE_URL}
@@ -53,42 +70,33 @@ export function Navbar({
             <span className="font-display text-2xl font-semibold tracking-tight text-[#2D1D24]">
               Tudungs.by.trisha
             </span>
-          </a>
+          </button>
 
-          {/* Zone 2: 4 Clean Single-Line Nav Links */}
+          {/* Zone 2: Desktop Single-Line Navigation Links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-[#6B4A58]"
+            className="hidden md:flex items-center gap-7 text-sm font-medium"
           >
-            <a
-              href="#catalog"
-              onClick={() => onSelectCategoryLink('All')}
-              className="hover:text-[#BA3E75] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
-            >
-              Shop All
-            </a>
-            <a
-              href="#story"
-              className="hover:text-[#BA3E75] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
-            >
-              Our Story
-            </a>
-            <a
-              href="#feedback"
-              className="hover:text-[#BA3E75] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
-            >
-              Feedback
-            </a>
+            {NAV_PAGES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                className={navItemClass(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
             <button
               type="button"
               onClick={onOpenTrackOrder}
-              className="hover:text-[#BA3E75] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-[#6B4A58] hover:text-[#BA3E75] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Track Order
             </button>
           </nav>
 
-          {/* Zone 3: 1 Primary Action */}
+          {/* Zone 3: Primary Bag Action */}
           <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
@@ -97,53 +105,42 @@ export function Navbar({
             >
               Bag ({bagCount})
             </button>
-
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              aria-expanded={mobileMenuOpen}
-              className="md:hidden p-2 text-[#2D1D24] hover:bg-[#F8DCE9] rounded-md transition-colors cursor-pointer"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
           </div>
         </div>
-
-        {mobileMenuOpen && (
-          <nav
-            aria-label="Mobile navigation"
-            className="md:hidden border-t border-[#F1C6D8] bg-[#FDF3F8] px-4 py-4 flex flex-col gap-3 text-sm font-medium text-[#2D1D24]"
-          >
-            <a
-              href="#catalog"
-              onClick={() => {
-                onSelectCategoryLink('All');
-                setMobileMenuOpen(false);
-              }}
-              className="py-1.5"
-            >
-              Shop All
-            </a>
-            <a href="#story" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
-              Our Story
-            </a>
-            <a href="#feedback" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
-              Feedback
-            </a>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenTrackOrder();
-              }}
-              className="py-1.5 text-left cursor-pointer"
-            >
-              Track Order
-            </button>
-          </nav>
-        )}
       </header>
+
+      {/* Mobile Always-Visible Top Page Tabs */}
+      <nav
+        aria-label="Mobile page tabs"
+        className="md:hidden bg-[#FDF3F8]/95 border-b border-[#F1C6D8] px-4 py-2.5 overflow-x-auto"
+      >
+        <div className="flex items-center gap-2 min-w-max">
+          {NAV_PAGES.map((item) => {
+            const active = activePage === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active
+                    ? 'bg-[#D1568C] text-white shadow-xs'
+                    : 'bg-white text-[#2D1D24] border border-[#F1C6D8] hover:border-[#D1568C]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={onOpenTrackOrder}
+            className="px-3.5 py-2 text-xs font-semibold rounded-md bg-white text-[#4E868B] border border-[#BCE0E2] hover:border-[#4E868B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Track Order
+          </button>
+        </div>
+      </nav>
     </>
   );
 }
