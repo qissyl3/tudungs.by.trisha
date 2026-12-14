@@ -1,0 +1,6 @@
+{
+  "name": "Tudungs.by.trisha",
+  "description": "Clean, understated modest wear and hijab storefront featuring curated heavy chiffon, matte satin silk, Japanese cotton voile bawal, and modal jersey collections.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
