@@ -9,13 +9,11 @@ import {
   Pencil,
   Plus,
   Search,
-  ShieldCheck,
   Users,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type {
-  AccessRequestDoc,
   DirectoryMember,
   InventoryRecord,
   StudioOrderDoc,
@@ -37,9 +35,6 @@ interface StaffPortalSectionProps {
   authReady: boolean;
   authLoading: boolean;
   authError: string | null;
-  profileChecked: boolean;
-  firebaseUserEmail: string | null;
-  firebaseUserName: string | null;
   isEmployee: boolean;
   isAdmin: boolean;
   currentEmployee: {
@@ -51,32 +46,19 @@ interface StaffPortalSectionProps {
     title: string;
     role: EmployeeRole;
     monthlyAllowanceRm: number;
-    needsWorkspaceInit: boolean;
   } | null;
-  selfAccessRequest: AccessRequestDoc | null;
   directory: DirectoryMember[];
-  accessRequests: AccessRequestDoc[];
   inventoryRecords: InventoryRecord[];
   studioOrders: StudioOrderDoc[];
   localOrders: OrderRecord[];
   notices: StaffAnnouncement[];
-  onSignIn: () => Promise<void>;
   onSignInWithCredentials: (usernameOrEmail: string, password: string) => Promise<void>;
-  onRegisterWithCredentials: (
+  onSignUpWithCredentials: (
     displayName: string,
     usernameOrEmail: string,
     password: string
   ) => Promise<void>;
   onSignOut: () => Promise<void>;
-  onBootstrapWorkspace: () => Promise<void>;
-  onSubmitAccessRequest: (department: string, note: string) => Promise<void>;
-  onApproveAccessRequest: (
-    req: AccessRequestDoc,
-    role: EmployeeRole,
-    staffCode: string,
-    title: string
-  ) => Promise<void>;
-  onDeclineAccessRequest: (uid: string) => Promise<void>;
   onUpdateMemberStatus: (uid: string, active: boolean, role: EmployeeRole) => Promise<void>;
   onAdjustStock: (productId: string, nextStock: number) => Promise<void>;
   onSaveInventoryItem: (item: InventoryRecord) => Promise<void>;
@@ -133,27 +115,17 @@ export function StaffPortalSection({
   authReady,
   authLoading,
   authError,
-  profileChecked,
-  firebaseUserEmail,
-  firebaseUserName,
   isEmployee,
   isAdmin,
   currentEmployee,
-  selfAccessRequest,
   directory,
-  accessRequests,
   inventoryRecords,
   studioOrders,
   localOrders,
   notices,
-  onSignIn,
   onSignInWithCredentials,
-  onRegisterWithCredentials,
+  onSignUpWithCredentials,
   onSignOut,
-  onBootstrapWorkspace,
-  onSubmitAccessRequest,
-  onApproveAccessRequest,
-  onDeclineAccessRequest,
   onUpdateMemberStatus,
   onAdjustStock,
   onSaveInventoryItem,
@@ -167,18 +139,14 @@ export function StaffPortalSection({
   const [busyAction, setBusyAction] = useState(false);
   const [noticeText, setNoticeText] = useState('');
   const [postingNotice, setPostingNotice] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [loginName, setLoginName] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [signupFullName, setSignupFullName] = useState('');
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [savingStockId, setSavingStockId] = useState<string | null>(null);
   const [restockDrafts, setRestockDrafts] = useState<Record<string, string>>({});
   const [stockFeedback, setStockFeedback] = useState<string | null>(null);
-
-  // Onboarding request state
-  const [reqDept, setReqDept] = useState('Packing & Fulfilment');
-  const [reqNote, setReqNote] = useState('');
 
   // Inventory & Order search state
   const [invSearch, setInvSearch] = useState('');
@@ -203,11 +171,6 @@ export function StaffPortalSection({
     shadeHex: '#D1568C',
     active: true,
   });
-
-  // Approval inputs per access request uid
-  const [approvalDrafts, setApprovalDrafts] = useState<
-    Record<string, { code: string; title: string; role: EmployeeRole }>
-  >({});
 
   const activeSkuCount = useMemo(
     () => inventoryRecords.filter((r) => r.active !== false).length,
@@ -239,24 +202,32 @@ export function StaffPortalSection({
     });
   }, [inventoryRecords, invSearch, invFilter]);
 
+  const mergedOrders = useMemo<StudioOrderDoc[]>(() => {
+    const existing = new Set(studioOrders.map((o) => o.orderNumber));
+    const extras: StudioOrderDoc[] = localOrders
+      .filter((o) => !existing.has(o.orderNumber))
+      .map((o) => ({
+        ...o,
+        itemLines: o.items.map((item) => `${item.quantity}x ${item.name} (${item.shade.name})`),
+        staffUid: 'storefront',
+      }));
+    return [...studioOrders, ...extras];
+  }, [studioOrders, localOrders]);
+
   const filteredStudioOrders = useMemo(() => {
     const q = orderSearch.trim().toLowerCase();
-    return studioOrders.filter((o) => {
+    return mergedOrders.filter((o) => {
       if (orderFilter === 'pending' && o.status === 'Dispatched with Courier') return false;
       if (orderFilter === 'dispatched' && o.status !== 'Dispatched with Courier') return false;
       if (!q) return true;
       return (
         o.orderNumber.toLowerCase().includes(q) ||
         o.customer.fullName.toLowerCase().includes(q) ||
-        o.customer.city.toLowerCase().includes(q)
+        o.customer.city.toLowerCase().includes(q) ||
+        o.itemLines.some((line) => line.toLowerCase().includes(q))
       );
     });
-  }, [studioOrders, orderSearch, orderFilter]);
-
-  const pendingAccessRequests = useMemo(
-    () => accessRequests.filter((r) => r.status === 'Pending'),
-    [accessRequests]
-  );
+  }, [mergedOrders, orderSearch, orderFilter]);
 
   const handleQuickStockUpdate = async (rec: InventoryRecord, nextStock: number) => {
     const clamped = Math.max(0, Math.min(10000, Math.round(nextStock)));
@@ -323,18 +294,20 @@ export function StaffPortalSection({
     );
   }
 
-  // 2. Unauthenticated Staff Login Form
-  if (!firebaseUserEmail) {
+  // 2. Simple Dummy Staff Login & Sign Up Form
+  if (!isEmployee || !currentEmployee) {
     return (
       <section id="staff-login" className="py-8 sm:py-14">
         <div className="max-w-md mx-auto px-4 sm:px-6">
           <div className="bg-white/95 border border-[#F1C6D8] rounded-xl p-6 sm:p-8 space-y-5 shadow-xs">
             <div className="space-y-1 text-center">
-              <h1 className="font-display text-3xl text-[#2D1D24]">Staff Login</h1>
+              <h1 className="font-display text-3xl text-[#2D1D24]">
+                {authMode === 'login' ? 'Staff Login' : 'Staff Sign Up'}
+              </h1>
               <p className="text-xs text-[#6B4A58]">
                 {authMode === 'login'
-                  ? 'Sign in to access stock updates and the staff portal.'
-                  : 'Create your staff account to request portal access.'}
+                  ? 'Enter username and password to open the Staff Portal'
+                  : 'Create a staff account to open the Staff Portal'}
               </p>
             </div>
 
@@ -351,15 +324,16 @@ export function StaffPortalSection({
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (!loginIdentifier.trim() || !loginPassword) return;
-                if (authMode === 'register') {
-                  await onRegisterWithCredentials(loginName, loginIdentifier, loginPassword);
+                if (authMode === 'signup') {
+                  if (!signupFullName.trim()) return;
+                  await onSignUpWithCredentials(signupFullName, loginIdentifier, loginPassword);
                 } else {
                   await onSignInWithCredentials(loginIdentifier, loginPassword);
                 }
               }}
               className="space-y-3.5"
             >
-              {authMode === 'register' && (
+              {authMode === 'signup' && (
                 <div>
                   <label
                     htmlFor="staff-fullname"
@@ -371,9 +345,9 @@ export function StaffPortalSection({
                     id="staff-fullname"
                     type="text"
                     required
-                    value={loginName}
-                    onChange={(e) => setLoginName(e.target.value)}
-                    placeholder="e.g. Amirah Sofia"
+                    value={signupFullName}
+                    onChange={(e) => setSignupFullName(e.target.value)}
+                    placeholder="Enter full name"
                     className="w-full px-3 py-2.5 text-sm bg-[#FDF8FA] border border-[#F1C6D8] rounded-md focus:outline-none focus:border-[#D1568C]"
                   />
                 </div>
@@ -384,7 +358,7 @@ export function StaffPortalSection({
                   htmlFor="staff-username"
                   className="block text-xs font-semibold text-[#2D1D24] mb-1"
                 >
-                  Username or Email
+                  Username
                 </label>
                 <input
                   id="staff-username"
@@ -393,7 +367,7 @@ export function StaffPortalSection({
                   autoComplete="username"
                   value={loginIdentifier}
                   onChange={(e) => setLoginIdentifier(e.target.value)}
-                  placeholder="username or staff@tudungsbytrisha.my"
+                  placeholder="Enter username"
                   className="w-full px-3 py-2.5 text-sm bg-[#FDF8FA] border border-[#F1C6D8] rounded-md focus:outline-none focus:border-[#D1568C]"
                 />
               </div>
@@ -410,7 +384,6 @@ export function StaffPortalSection({
                     id="staff-password"
                     type={showPassword ? 'text' : 'password'}
                     required
-                    minLength={6}
                     autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
@@ -433,185 +406,32 @@ export function StaffPortalSection({
                 disabled={authLoading}
                 className="w-full py-3 px-5 bg-[#D1568C] hover:bg-[#BA3E75] disabled:opacity-60 text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
               >
-                {authLoading
-                  ? 'Please wait...'
-                  : authMode === 'login'
-                    ? 'Log In'
-                    : 'Create Staff Account'}
+                {authLoading ? 'Please wait...' : authMode === 'login' ? 'Log In' : 'Sign Up'}
               </button>
             </form>
 
-            <div className="relative flex items-center py-1">
-              <div className="flex-grow border-t border-[#F7DCE7]" />
-              <span className="shrink mx-3 text-xs text-[#8A6574]">or</span>
-              <div className="flex-grow border-t border-[#F7DCE7]" />
-            </div>
-
-            <button
-              type="button"
-              disabled={authLoading}
-              onClick={() => void onSignIn()}
-              className="inline-flex items-center justify-center gap-2 w-full py-3 px-5 bg-white hover:bg-[#FDF8FA] border border-[#F1C6D8] hover:border-[#D1568C] disabled:opacity-60 text-[#2D1D24] text-sm font-semibold rounded-md transition-colors cursor-pointer"
-            >
-              <ShieldCheck className="w-4 h-4 text-[#4E868B] shrink-0" />
-              <span>Sign in with Google</span>
-            </button>
-
-            <div className="text-center pt-1">
-              <button
-                type="button"
-                onClick={() => setAuthMode((m) => (m === 'login' ? 'register' : 'login'))}
-                className="text-xs font-medium text-[#4E868B] hover:text-[#3A6A6E] underline underline-offset-4 cursor-pointer"
-              >
+            <div className="pt-4 border-t border-[#F7DCE7] space-y-2.5 text-center">
+              <p className="text-xs text-[#6B4A58]">
                 {authMode === 'login'
-                  ? 'New staff member? Create account'
-                  : 'Already have an account? Log In'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  // 3. Signed in, verifying directory profile
-  if (!profileChecked) {
-    return (
-      <section className="py-12">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center">
-          <div className="bg-white/95 border border-[#F1C6D8] rounded-xl p-10 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#4E868B]">
-              Verifying Staff Access
-            </p>
-            <h1 className="font-display text-3xl text-[#2D1D24]">Loading employee directory...</h1>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  // 4. Signed in but not yet approved employee
-  if (!isEmployee || !currentEmployee) {
-    return (
-      <section className="py-8 sm:py-12">
-        <div className="max-w-2xl mx-auto px-4 sm:px-6">
-          <div className="bg-white/95 border border-[#F1C6D8] rounded-xl p-6 sm:p-8 space-y-6">
-            <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-[#F7DCE7]">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#4E868B]">
-                  Employee Onboarding
-                </p>
-                <h1 className="font-display text-3xl text-[#2D1D24] mt-1">
-                  Request Staff Portal Access
-                </h1>
-                <p className="text-xs text-[#6B4A58] mt-1">
-                  Signed in as {firebaseUserName ?? 'Team Member'} · {firebaseUserEmail}
-                </p>
-              </div>
+                  ? "Don't have an account yet?"
+                  : 'Already have a staff account?'}
+              </p>
               <button
                 type="button"
-                onClick={() => void onSignOut()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FDF3F8] border border-[#F1C6D8] hover:border-[#D1568C] text-[#6B4A58] hover:text-[#2D1D24] rounded-md cursor-pointer"
+                disabled={authLoading}
+                onClick={() => setAuthMode((prev) => (prev === 'login' ? 'signup' : 'login'))}
+                className="inline-flex items-center justify-center w-full py-3 px-5 bg-white hover:bg-[#FDF8FA] border border-[#F1C6D8] hover:border-[#D1568C] disabled:opacity-60 text-[#2D1D24] text-sm font-semibold rounded-md transition-colors cursor-pointer"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Sign Out</span>
+                {authMode === 'login' ? 'Sign Up' : 'Log In'}
               </button>
             </div>
-
-            {selfAccessRequest ? (
-              <div className="space-y-4">
-                <div className="p-4 bg-[#FDF8FA] border border-[#F1C6D8] rounded-lg space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[#2D1D24]">
-                      Department: {selfAccessRequest.department}
-                    </span>
-                    <span
-                      className={`font-semibold ${
-                        selfAccessRequest.status === 'Declined'
-                          ? 'text-[#BA3E75]'
-                          : 'text-[#4E868B]'
-                      }`}
-                    >
-                      Status: {selfAccessRequest.status}
-                    </span>
-                  </div>
-                  {selfAccessRequest.note && (
-                    <p className="text-xs text-[#5C3F4C]">Note: {selfAccessRequest.note}</p>
-                  )}
-                </div>
-                <p className="text-xs text-[#6B4A58] leading-relaxed">
-                  {selfAccessRequest.status === 'Pending'
-                    ? 'Your request is waiting for approval by a Tudungs.by.trisha Admin. Once approved, refresh or reopen this page to enter the workspace.'
-                    : 'Please contact your studio manager if your onboarding status needs review.'}
-                </p>
-              </div>
-            ) : (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  setBusyAction(true);
-                  try {
-                    await onSubmitAccessRequest(reqDept, reqNote);
-                  } finally {
-                    setBusyAction(false);
-                  }
-                }}
-                className="space-y-4"
-              >
-                <div>
-                  <label
-                    htmlFor="req-dept"
-                    className="block text-xs font-semibold text-[#2D1D24] mb-1"
-                  >
-                    Department / Team
-                  </label>
-                  <select
-                    id="req-dept"
-                    value={reqDept}
-                    onChange={(e) => setReqDept(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm bg-white border border-[#F1C6D8] rounded-md focus:outline-none focus:border-[#D1568C]"
-                  >
-                    <option value="Packing & Fulfilment">Packing &amp; Fulfilment</option>
-                    <option value="Brand & Marketing">Brand &amp; Marketing</option>
-                    <option value="Creative Studio">Creative Studio</option>
-                    <option value="Merchandising & Curation">Merchandising &amp; Curation</option>
-                    <option value="Customer Care">Customer Care</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="req-note"
-                    className="block text-xs font-semibold text-[#2D1D24] mb-1"
-                  >
-                    Role / Message to Admin
-                  </label>
-                  <textarea
-                    id="req-note"
-                    rows={3}
-                    value={reqNote}
-                    onChange={(e) => setReqNote(e.target.value)}
-                    placeholder="Briefly state your role or shift team..."
-                    className="w-full px-3 py-2 text-sm bg-white border border-[#F1C6D8] rounded-md focus:outline-none focus:border-[#D1568C]"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={busyAction}
-                  className="w-full py-3 px-5 bg-[#D1568C] hover:bg-[#BA3E75] disabled:opacity-60 text-white text-sm font-semibold rounded-md cursor-pointer"
-                >
-                  {busyAction ? 'Submitting...' : 'Submit Access Request'}
-                </button>
-              </form>
-            )}
           </div>
         </div>
       </section>
     );
   }
 
-  // 5. Verified Staff Workspace
+  // 3. Staff Workspace
   return (
     <section className="py-8 lg:py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
@@ -645,35 +465,6 @@ export function StaffPortalSection({
             </button>
           </div>
         </div>
-
-        {/* One-time Admin Workspace Initializer */}
-        {currentEmployee.needsWorkspaceInit && (
-          <div className="bg-[#E9F5F5] border border-[#B5DADD] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#2E5D61]">
-                First-Time Store Setup
-              </p>
-              <p className="text-sm text-[#2D1D24] font-medium mt-1">
-                Load your staff profile and shawl stock list into the portal so your team can start updating stock.
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={busyAction}
-              onClick={async () => {
-                setBusyAction(true);
-                try {
-                  await onBootstrapWorkspace();
-                } finally {
-                  setBusyAction(false);
-                }
-              }}
-              className="px-5 py-2.5 bg-[#4E868B] hover:bg-[#3A6A6E] disabled:opacity-60 text-white text-xs font-semibold rounded-md cursor-pointer whitespace-nowrap shrink-0"
-            >
-              {busyAction ? 'Setting up...' : 'Set Up Staff Portal'}
-            </button>
-          </div>
-        )}
 
         {/* 3-Column Plain-Language Summary Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -725,10 +516,7 @@ export function StaffPortalSection({
               { id: 'orders', label: 'Customer Orders', icon: PackageCheck },
               {
                 id: 'directory',
-                label:
-                  isAdmin && pendingAccessRequests.length > 0
-                    ? `Team (${pendingAccessRequests.length} New)`
-                    : 'Team',
+                label: 'Team',
                 icon: Users,
               },
             ] as const
@@ -1545,28 +1333,28 @@ export function StaffPortalSection({
           </div>
         )}
 
-        {/* TAB 4: Order Fulfilment Queue */}
+        {/* TAB 3: Customer Orders Table */}
         {activeTab === 'orders' && (
           <div className="space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
-                <h2 className="font-display text-2xl text-[#2D1D24]">Order Fulfilment Queue</h2>
+                <h2 className="font-display text-2xl text-[#2D1D24]">Customer Orders</h2>
                 <p className="text-xs text-[#6B4A58]">
-                  Advance parcel stages from Confirmed to Quality Check Complete and Courier Dispatch.
+                  See which hijab each customer bought, the total amount, and update order status.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-1 p-1 bg-white border border-[#F1C6D8] rounded-md">
                   {(
                     [
-                      { id: 'all', label: `All (${studioOrders.length})` },
+                      { id: 'all', label: `All (${mergedOrders.length})` },
                       {
                         id: 'pending',
-                        label: `Pending (${studioOrders.filter((o) => o.status !== 'Dispatched with Courier').length})`,
+                        label: `Pending (${mergedOrders.filter((o) => o.status !== 'Dispatched with Courier').length})`,
                       },
                       {
                         id: 'dispatched',
-                        label: `Dispatched (${studioOrders.filter((o) => o.status === 'Dispatched with Courier').length})`,
+                        label: `Dispatched (${mergedOrders.filter((o) => o.status === 'Dispatched with Courier').length})`,
                       },
                     ] as const
                   ).map((f) => (
@@ -1591,186 +1379,111 @@ export function StaffPortalSection({
                     type="text"
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    placeholder="Search order # or customer..."
+                    placeholder="Search order #, customer, or hijab..."
                     className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-[#F1C6D8] rounded-md"
                   />
                 </div>
               </div>
             </div>
 
-            {filteredStudioOrders.length === 0 && localOrders.length === 0 ? (
-              <div className="bg-white/95 border border-[#F1C6D8] rounded-xl p-10 text-center space-y-2">
-                <p className="font-display text-2xl text-[#2D1D24]">No orders match this view</p>
-                <p className="text-xs text-[#6B4A58]">
-                  Orders placed while signed into the studio workspace sync here automatically for
-                  fulfilment tracking.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {filteredStudioOrders.map((order) => {
-                  const locked = order.status === 'Dispatched with Courier' && !isAdmin;
-                  return (
-                    <div
-                      key={order.orderNumber}
-                      className="bg-white/95 border border-[#F1C6D8] rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                    >
-                      <div className="space-y-1.5">
-                        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#4E868B] tabular-nums">
-                          #{order.orderNumber} · {order.isStaffOrder ? 'Staff Order' : 'Studio Order'} · RM{' '}
-                          {order.total.toFixed(2)}
-                        </p>
-                        <p className="text-sm font-semibold text-[#2D1D24]">
-                          {order.customer.fullName} — {order.customer.city} ({order.customer.postcode})
-                        </p>
-                        <p className="text-xs text-[#5C3F4C]">
-                          {order.itemLines.join(', ')}
-                          {order.customer.giftNote ? ` · Gift Note: "${order.customer.giftNote}"` : ''}
-                        </p>
-                        {order.handledByName && (
-                          <p className="text-[11px] text-[#6B4A58]">
-                            Last updated by {order.handledByName}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <select
-                          aria-label={`Update status for ${order.orderNumber}`}
-                          disabled={locked}
-                          value={order.status}
-                          onChange={(e) =>
-                            void onUpdateOrderStatus(order.orderNumber, e.target.value as OrderStatus)
-                          }
-                          className="px-3 py-2 text-xs font-medium bg-[#FDF8FA] border border-[#F1C6D8] rounded-md text-[#2D1D24] disabled:opacity-60 cursor-pointer"
-                        >
-                          {ORDER_STATUSES.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            <div className="bg-white/95 border border-[#F1C6D8] rounded-xl overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#F1C6D8] bg-[#FDF8FA] text-[#6B4A58] uppercase tracking-[0.06em] text-[11px]">
+                    <th className="py-3 px-4 font-semibold">Order #</th>
+                    <th className="py-3 px-4 font-semibold">Customer</th>
+                    <th className="py-3 px-4 font-semibold">Hijab Bought</th>
+                    <th className="py-3 px-4 font-semibold text-right">Total</th>
+                    <th className="py-3 px-4 font-semibold text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F7DCE7]">
+                  {filteredStudioOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 px-4 text-center text-[#6B4A58]">
+                        No customer orders match this view.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredStudioOrders.map((order) => {
+                      const locked = order.status === 'Dispatched with Courier' && !isAdmin;
+                      return (
+                        <tr key={order.orderNumber} className="hover:bg-[#FDF8FA] align-top">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span className="font-semibold text-[#4E868B] tabular-nums block">
+                              #{order.orderNumber}
+                            </span>
+                            {order.handledByName && (
+                              <span className="text-[11px] text-[#8A6574] block mt-0.5">
+                                By {order.handledByName}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span className="font-semibold text-[#2D1D24] block">
+                              {order.customer.fullName}
+                            </span>
+                            <span className="text-[11px] text-[#6B4A58] block mt-0.5">
+                              {order.customer.city} ({order.customer.postcode})
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 min-w-[220px]">
+                            <ul className="space-y-1 text-[#2D1D24]">
+                              {order.itemLines.map((line, idx) => (
+                                <li key={`${order.orderNumber}-${idx}`} className="leading-snug">
+                                  {line}
+                                </li>
+                              ))}
+                            </ul>
+                            {order.customer.giftNote && (
+                              <p className="text-[11px] text-[#6B4A58] mt-1">
+                                Note: &ldquo;{order.customer.giftNote}&rdquo;
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-semibold text-[#2D1D24] tabular-nums whitespace-nowrap">
+                            RM {order.total.toFixed(2)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <select
+                              aria-label={`Update status for ${order.orderNumber}`}
+                              disabled={locked}
+                              value={order.status}
+                              onChange={(e) =>
+                                void onUpdateOrderStatus(
+                                  order.orderNumber,
+                                  e.target.value as OrderStatus
+                                )
+                              }
+                              className="px-2.5 py-1.5 text-xs font-medium bg-[#FDF8FA] border border-[#F1C6D8] rounded-md text-[#2D1D24] disabled:opacity-60 cursor-pointer"
+                            >
+                              {ORDER_STATUSES.map((st) => (
+                                <option key={st} value={st}>
+                                  {st}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
-        {/* TAB 5: Staff Team & Approvals */}
+        {/* TAB 4: Staff Team */}
         {activeTab === 'directory' && (
           <div className="space-y-8">
-            {isAdmin && pendingAccessRequests.length > 0 && (
-              <div className="space-y-4">
-                <h2 className="font-display text-2xl text-[#2D1D24]">
-                  Pending Employee Access Approvals ({pendingAccessRequests.length})
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {pendingAccessRequests.map((reqDoc) => {
-                    const draft = approvalDrafts[reqDoc.uid] ?? {
-                      code: `TBT-00${directory.length + 2}`,
-                      title: 'Studio Associate',
-                      role: 'Staff' as EmployeeRole,
-                    };
-                    return (
-                      <div
-                        key={reqDoc.uid}
-                        className="bg-white border border-[#F1C6D8] rounded-xl p-5 space-y-3"
-                      >
-                        <div>
-                          <p className="text-sm font-semibold text-[#2D1D24]">
-                            {reqDoc.displayName}
-                          </p>
-                          <p className="text-xs text-[#6B4A58]">
-                            {reqDoc.email} · {reqDoc.department}
-                          </p>
-                          {reqDoc.note && (
-                            <p className="text-xs text-[#5C3F4C] mt-1">“{reqDoc.note}”</p>
-                          )}
-                        </div>
-                        <div className="grid grid-cols-3 gap-2">
-                          <input
-                            type="text"
-                            value={draft.code}
-                            onChange={(e) =>
-                              setApprovalDrafts((prev) => ({
-                                ...prev,
-                                [reqDoc.uid]: { ...draft, code: e.target.value },
-                              }))
-                            }
-                            placeholder="TBT-006"
-                            aria-label="Assigned Staff Code"
-                            className="px-2.5 py-1.5 text-xs bg-[#FDF8FA] border border-[#F1C6D8] rounded"
-                          />
-                          <input
-                            type="text"
-                            value={draft.title}
-                            onChange={(e) =>
-                              setApprovalDrafts((prev) => ({
-                                ...prev,
-                                [reqDoc.uid]: { ...draft, title: e.target.value },
-                              }))
-                            }
-                            placeholder="Title"
-                            aria-label="Assigned Job Title"
-                            className="px-2.5 py-1.5 text-xs bg-[#FDF8FA] border border-[#F1C6D8] rounded"
-                          />
-                          <select
-                            value={draft.role}
-                            onChange={(e) =>
-                              setApprovalDrafts((prev) => ({
-                                ...prev,
-                                [reqDoc.uid]: { ...draft, role: e.target.value as EmployeeRole },
-                              }))
-                            }
-                            aria-label="Assigned Role"
-                            className="px-2.5 py-1.5 text-xs bg-[#FDF8FA] border border-[#F1C6D8] rounded"
-                          >
-                            <option value="Staff">Staff</option>
-                            <option value="Admin">Admin</option>
-                          </select>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void onApproveAccessRequest(
-                                reqDoc,
-                                draft.role,
-                                draft.code,
-                                draft.title
-                              )
-                            }
-                            className="px-3.5 py-1.5 bg-[#4E868B] hover:bg-[#3A6A6E] text-white text-xs font-semibold rounded cursor-pointer"
-                          >
-                            Approve Access
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void onDeclineAccessRequest(reqDoc.uid)}
-                            className="px-3.5 py-1.5 bg-white border border-[#F1C6D8] text-[#BA3E75] text-xs font-semibold rounded cursor-pointer"
-                          >
-                            Decline
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
             <div className="space-y-4">
               <h2 className="font-display text-2xl text-[#2D1D24]">
                 Staff Team ({directory.length})
               </h2>
               {directory.length === 0 ? (
                 <div className="bg-white/95 border border-[#F1C6D8] rounded-xl p-8 text-center">
-                  <p className="text-sm text-[#6B4A58]">
-                    Click “Set Up Staff Portal” above to load your staff list.
-                  </p>
+                  <p className="text-sm text-[#6B4A58]">No staff members listed yet.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">

@@ -153,27 +153,17 @@ export default function App() {
             authReady={b2e.authReady}
             authLoading={b2e.authLoading}
             authError={b2e.authError}
-            profileChecked={b2e.profileChecked}
-            firebaseUserEmail={b2e.firebaseUser?.email ?? null}
-            firebaseUserName={b2e.firebaseUser?.displayName ?? null}
             isEmployee={b2e.isEmployee}
             isAdmin={b2e.isAdmin}
             currentEmployee={b2e.currentEmployee}
-            selfAccessRequest={b2e.selfAccessRequest}
             directory={b2e.directory}
-            accessRequests={b2e.accessRequests}
             inventoryRecords={b2e.inventoryRecords}
             studioOrders={b2e.studioOrders}
             localOrders={orders}
             notices={b2e.announcements}
-            onSignIn={b2e.signInWithGoogle}
             onSignInWithCredentials={b2e.signInWithCredentials}
-            onRegisterWithCredentials={b2e.registerWithCredentials}
+            onSignUpWithCredentials={b2e.signUpWithCredentials}
             onSignOut={b2e.signOutEmployee}
-            onBootstrapWorkspace={b2e.bootstrapAdminWorkspace}
-            onSubmitAccessRequest={b2e.submitAccessRequest}
-            onApproveAccessRequest={b2e.approveAccessRequest}
-            onDeclineAccessRequest={b2e.declineAccessRequest}
             onUpdateMemberStatus={b2e.updateMemberStatus}
             onAdjustStock={b2e.adjustInventoryStock}
             onSaveInventoryItem={b2e.saveInventoryItem}
@@ -236,9 +226,7 @@ export default function App() {
         onChangeRegion={setShippingRegion}
         onPlaceOrder={(customer, method) => {
           const order = placeOrder(customer, method);
-          if (b2e.isEmployee) {
-            void b2e.saveOrderToFirestore(order);
-          }
+          void b2e.saveOrderToFirestore(order);
           return order;
         }}
       />
