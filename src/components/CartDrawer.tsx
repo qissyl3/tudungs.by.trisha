@@ -13,6 +13,7 @@ interface CartDrawerProps {
     itemCount: number;
     subtotal: number;
     discount: number;
+    discountLabel: string | null;
     shippingFee: number;
     giftFee: number;
     total: number;
@@ -319,7 +320,7 @@ export function CartDrawer({
               </div>
               {summary.discount > 0 && (
                 <div className="flex justify-between text-[#4E868B] font-medium">
-                  <dt>Discount ({promoCode})</dt>
+                  <dt>{summary.discountLabel ?? `Discount (${promoCode})`}</dt>
                   <dd className="tabular-nums">- RM {summary.discount.toFixed(2)}</dd>
                 </div>
               )}

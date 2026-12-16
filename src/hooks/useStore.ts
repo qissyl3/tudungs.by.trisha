@@ -73,7 +73,7 @@ export function useStore() {
       if (existing) {
         return prev.map((item) =>
           item.key === key
-            ? { ...item, quantity: Math.min(item.quantity + quantity, shade.stock) }
+            ? { ...item, quantity: Math.min(item.quantity + quantity, Math.max(1, shade.stock)) }
             : item
         );
       }
@@ -87,7 +87,7 @@ export function useStore() {
           price: product.price,
           shade,
           size,
-          quantity: Math.min(quantity, shade.stock),
+          quantity: Math.min(quantity, Math.max(1, shade.stock)),
           imageUrl: product.imageUrl,
         },
       ];
@@ -101,7 +101,7 @@ export function useStore() {
     }
     setCart((prev) =>
       prev.map((item) =>
-        item.key === key ? { ...item, quantity: Math.min(nextQty, item.shade.stock) } : item
+        item.key === key ? { ...item, quantity: Math.min(nextQty, Math.max(1, item.shade.stock)) } : item
       )
     );
   };
@@ -130,7 +130,7 @@ export function useStore() {
     }
     const found = PROMO_CODES[normalized];
     if (!found) {
-      return { ok: false, message: 'Code not recognised. Try TRISHA10 or RAYA15.' };
+      return { ok: false, message: 'Code not recognised. Try TRISHA10 or BUNGA15.' };
     }
     setPromoCode(normalized);
     return { ok: true, message: `${found.label} applied.` };
@@ -144,7 +144,9 @@ export function useStore() {
     const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const promo = promoCode ? PROMO_CODES[promoCode] : undefined;
-    const discount = promo ? Number((subtotal * promo.rate).toFixed(2)) : 0;
+    const rate = promo ? promo.rate : 0;
+    const discountLabel = promoCode ? `Discount (${promoCode})` : null;
+    const discount = rate > 0 ? Number((subtotal * rate).toFixed(2)) : 0;
     const afterDiscount = Math.max(0, subtotal - discount);
     const qualifiesFreeShipping = afterDiscount >= FREE_SHIPPING_THRESHOLD || itemCount === 0;
     const baseShipping = shippingRegion === 'peninsular' ? 8 : 14;
@@ -157,6 +159,7 @@ export function useStore() {
       itemCount,
       subtotal,
       discount,
+      discountLabel,
       shippingFee,
       giftFee,
       total,

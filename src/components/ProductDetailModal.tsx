@@ -208,9 +208,12 @@ export function ProductDetailModal({
               </span>
               <button
                 type="button"
-                onClick={() => setQuantity((q) => Math.min(selectedShade.stock, q + 1))}
+                disabled={selectedShade.stock <= 0}
+                onClick={() =>
+                  setQuantity((q) => Math.min(Math.max(1, selectedShade.stock), q + 1))
+                }
                 aria-label="Increase quantity"
-                className="p-2.5 text-[#2D1D24] hover:bg-[#FDF3F8] cursor-pointer"
+                className="p-2.5 text-[#2D1D24] hover:bg-[#FDF3F8] disabled:opacity-40 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -218,10 +221,13 @@ export function ProductDetailModal({
 
             <button
               type="button"
+              disabled={selectedShade.stock <= 0}
               onClick={handleAdd}
-              className="flex-1 py-3 px-5 bg-[#D1568C] hover:bg-[#BA3E75] text-white text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer tabular-nums"
+              className="flex-1 py-3 px-5 bg-[#D1568C] hover:bg-[#BA3E75] disabled:bg-[#D9B6C5] disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer tabular-nums"
             >
-              Add To Cart · RM {(product.price * quantity).toFixed(2)}
+              {selectedShade.stock <= 0
+                ? 'Out of Stock'
+                : `Add To Cart · RM ${(product.price * quantity).toFixed(2)}`}
             </button>
 
             <button

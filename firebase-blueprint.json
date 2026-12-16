@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "StaffDirectoryMember": {
+      "title": "StaffDirectoryMember",
+      "description": "Non-PII B2E employee directory record used for workspace RBAC and staff identity.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "staffCode": { "type": "string" },
+        "displayName": { "type": "string" },
+        "department": { "type": "string" },
+        "title": { "type": "string" },
+        "role": { "type": "string", "enum": ["Admin", "Staff"] },
+        "active": { "type": "boolean" },
+        "monthlyAllowanceRm": { "type": "number" },
+        "avatarUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "staffCode",
+        "displayName",
+        "department",
+        "title",
+        "role",
+        "active",
+        "monthlyAllowanceRm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffPrivateProfile": {
+      "title": "StaffPrivateProfile",
+      "description": "Isolated employee PII record containing email address.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AccessRequest": {
+      "title": "AccessRequest",
+      "description": "Employee onboarding access request awaiting Admin approval.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "department": { "type": "string" },
+        "note": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "department", "status", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Live catalog and stock level for each Tudungs.by.trisha shawl SKU.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "name": { "type": "string" },
+        "collection": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": ["Bunga Series", "Shimmer & Stripes", "Sequin Pop", "Classics"]
+        },
+        "fabric": {
+          "type": "string",
+          "enum": [
+            "Floral Sheer Chiffon",
+            "Lurex Stripe Chiffon",
+            "Sequin Shimmer Shawl",
+            "Glitter Crinkle Shawl"
+          ]
+        },
+        "price": { "type": "number" },
+        "stock": { "type": "number" },
+        "dimensions": { "type": "string" },
+        "description": { "type": "string" },
+        "careInstructions": { "type": "string" },
+        "featuredTag": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "shadeName": { "type": "string" },
+        "shadeHex": { "type": "string" },
+        "active": { "type": "boolean" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "productId",
+        "name",
+        "collection",
+        "category",
+        "fabric",
+        "price",
+        "stock",
+        "description",
+        "imageUrl",
+        "shadeName",
+        "shadeHex",
+        "active",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "StudioOrder": {
+      "title": "StudioOrder",
+      "description": "Customer and B2E staff orders tracked in studio fulfilment queue.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Confirmed — Preparing Parcel",
+            "Quality Check Complete",
+            "Dispatched with Courier"
+          ]
+        },
+        "itemLines": { "type": "array", "items": { "type": "string" } },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "promoCode": { "type": "string" },
+        "shippingFee": { "type": "number" },
+        "giftWrap": { "type": "boolean" },
+        "total": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["fpx", "card", "cod"] },
+        "customerName": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "customerAddress": { "type": "string" },
+        "customerCity": { "type": "string" },
+        "customerPostcode": { "type": "string" },
+        "region": { "type": "string", "enum": ["peninsular", "east"] },
+        "giftNote": { "type": "string" },
+        "isStaffOrder": { "type": "boolean" },
+        "staffUid": { "type": "string" },
+        "handledByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderNumber",
+        "status",
+        "itemLines",
+        "subtotal",
+        "discount",
+        "shippingFee",
+        "giftWrap",
+        "total",
+        "paymentMethod",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "customerAddress",
+        "customerCity",
+        "customerPostcode",
+        "region",
+        "isStaffOrder",
+        "staffUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffAnnouncement": {
+      "title": "StaffAnnouncement",
+      "description": "Internal notice posted in the Tudungs.by.trisha B2E workspace.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["Operations", "Campaign", "Policy"] },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorRole": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "body",
+        "category",
+        "authorUid",
+        "authorName",
+        "authorRole",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffRequest": {
+      "title": "StaffRequest",
+      "description": "Employee sample pull, shift swap, or restock request.",
+      "type": "object",
+      "properties": {
+        "staffUid": { "type": "string" },
+        "staffCode": { "type": "string" },
+        "staffName": { "type": "string" },
+        "type": { "type": "string", "enum": ["Sample Pull", "Leave / Shift Swap", "Restock Flag"] },
+        "subject": { "type": "string" },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "staffUid",
+        "staffCode",
+        "staffName",
+        "type",
+        "subject",
+        "details",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/staffDirectory/{uid}": {
+      "schema": { "$ref": "#/entities/StaffDirectoryMember" },
+      "description": "Verified employee directory records (no PII)."
+    },
+    "/staffPrivate/{uid}": {
+      "schema": { "$ref": "#/entities/StaffPrivateProfile" },
+      "description": "Employee private emails restricted to owner or Admin."
+    },
+    "/accessRequests/{uid}": {
+      "schema": { "$ref": "#/entities/AccessRequest" },
+      "description": "Onboarding requests submitted by signed-in employees."
+    },
+    "/inventory/{productId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Live catalog items and stock counts shared with the storefront."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/StudioOrder" },
+      "description": "Customer and staff orders managed by studio fulfilment."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/StaffAnnouncement" },
+      "description": "Internal team notices and shift updates."
+    },
+    "/staffRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/StaffRequest" },
+      "description": "Employee sample pulls, shift swaps, and restock flags."
+    }
+  }
+}

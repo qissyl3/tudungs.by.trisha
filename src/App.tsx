@@ -8,7 +8,9 @@ import { HeroSection } from './components/HeroSection';
 import { Navbar } from './components/Navbar';
 import { OrdersModal } from './components/OrdersModal';
 import { ProductDetailModal } from './components/ProductDetailModal';
+import { StaffPortalSection } from './components/StaffPortalSection';
 import { StorySection } from './components/StorySection';
+import { useB2EPortal } from './hooks/useB2EPortal';
 import { useStore } from './hooks/useStore';
 import type { PageView, Product, ProductShade } from './types/store';
 
@@ -18,10 +20,13 @@ function getInitialPage(): PageView {
   if (hash === 'shop' || hash === 'catalog') return 'shop';
   if (hash === 'story') return 'story';
   if (hash === 'feedback') return 'feedback';
+  if (hash === 'portal' || hash === 'staff') return 'portal';
   return 'home';
 }
 
 export default function App() {
+  const b2e = useB2EPortal();
+
   const {
     cart,
     wishlist,
@@ -74,11 +79,38 @@ export default function App() {
     setBagOpen(true);
   };
 
+  // Merge local orders & Firestore studio orders for Track Order modal
+  const combinedTrackableOrders = b2e.isEmployee
+    ? [
+        ...b2e.studioOrders.map((so) => ({
+          ...so,
+          items:
+            so.items.length > 0
+              ? so.items
+              : so.itemLines.map((line, i) => ({
+                  key: `${so.orderNumber}-${i}`,
+                  productId: 'studio-item',
+                  name: line,
+                  fabric: 'Floral Sheer Chiffon' as const,
+                  price: so.subtotal,
+                  shade: { id: 'default', name: 'Studio Order', hex: '#D1568C', stock: 1 },
+                  size: 'Standard',
+                  quantity: 1,
+                  imageUrl: '/assets/aistudio/IMG_0737_c2bbacce.jpeg',
+                })),
+        })),
+        ...orders.filter(
+          (lo) => !b2e.studioOrders.some((so) => so.orderNumber === lo.orderNumber)
+        ),
+      ]
+    : orders;
+
   return (
     <div className="min-h-screen flex flex-col trisha-canvas-bg text-[#2D1D24]">
       <Navbar
         activePage={activePage}
         bagCount={summary.itemCount}
+        isEmployeeSignedIn={b2e.isEmployee}
         onNavigate={(page) => {
           if (page === 'shop') {
             setCategory('All');
@@ -103,6 +135,7 @@ export default function App() {
             category={category}
             fabric={fabric}
             wishlist={wishlist}
+            catalogProducts={b2e.catalogProducts}
             onCategoryChange={setCategory}
             onFabricChange={setFabric}
             onToggleWishlist={toggleWishlist}
@@ -114,6 +147,41 @@ export default function App() {
         {activePage === 'story' && <StorySection />}
 
         {activePage === 'feedback' && <FeedbackSection />}
+
+        {activePage === 'portal' && (
+          <StaffPortalSection
+            authReady={b2e.authReady}
+            authLoading={b2e.authLoading}
+            authError={b2e.authError}
+            profileChecked={b2e.profileChecked}
+            firebaseUserEmail={b2e.firebaseUser?.email ?? null}
+            firebaseUserName={b2e.firebaseUser?.displayName ?? null}
+            isEmployee={b2e.isEmployee}
+            isAdmin={b2e.isAdmin}
+            currentEmployee={b2e.currentEmployee}
+            selfAccessRequest={b2e.selfAccessRequest}
+            directory={b2e.directory}
+            accessRequests={b2e.accessRequests}
+            inventoryRecords={b2e.inventoryRecords}
+            studioOrders={b2e.studioOrders}
+            localOrders={orders}
+            notices={b2e.announcements}
+            onSignIn={b2e.signInWithGoogle}
+            onSignInWithCredentials={b2e.signInWithCredentials}
+            onRegisterWithCredentials={b2e.registerWithCredentials}
+            onSignOut={b2e.signOutEmployee}
+            onBootstrapWorkspace={b2e.bootstrapAdminWorkspace}
+            onSubmitAccessRequest={b2e.submitAccessRequest}
+            onApproveAccessRequest={b2e.approveAccessRequest}
+            onDeclineAccessRequest={b2e.declineAccessRequest}
+            onUpdateMemberStatus={b2e.updateMemberStatus}
+            onAdjustStock={b2e.adjustInventoryStock}
+            onSaveInventoryItem={b2e.saveInventoryItem}
+            onUpdateOrderStatus={b2e.updateStudioOrderStatus}
+            onPostNotice={b2e.postNotice}
+            onDeleteNotice={b2e.removeNotice}
+          />
+        )}
       </main>
 
       <Footer />
@@ -155,15 +223,29 @@ export default function App() {
         cart={cart}
         shippingRegion={shippingRegion}
         giftWrap={giftWrap}
+        employeeDefaults={
+          b2e.currentEmployee
+            ? {
+                fullName: b2e.currentEmployee.displayName,
+                email: b2e.currentEmployee.email,
+              }
+            : null
+        }
         summary={summary}
         onClose={() => setCheckoutOpen(false)}
         onChangeRegion={setShippingRegion}
-        onPlaceOrder={placeOrder}
+        onPlaceOrder={(customer, method) => {
+          const order = placeOrder(customer, method);
+          if (b2e.isEmployee) {
+            void b2e.saveOrderToFirestore(order);
+          }
+          return order;
+        }}
       />
 
       <OrdersModal
         open={ordersOpen}
-        orders={orders}
+        orders={combinedTrackableOrders}
         onClose={() => setOrdersOpen(false)}
       />
     </div>

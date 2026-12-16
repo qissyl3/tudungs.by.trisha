@@ -133,12 +133,36 @@ export function OrdersModal({ open, orders, onClose }: OrdersModalProps) {
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#D1568C] shrink-0" />
                     <span>Order Confirmed</span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[#2D1D24] font-medium">
-                    <Package className="w-3.5 h-3.5 text-[#4E868B] shrink-0" />
-                    <span>Preparing Parcel</span>
+                  <div
+                    className={`flex items-center gap-1.5 ${
+                      order.status === 'Quality Check Complete' ||
+                      order.status === 'Dispatched with Courier'
+                        ? 'text-[#2D1D24] font-medium'
+                        : 'text-[#8A6574]'
+                    }`}
+                  >
+                    <Package
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        order.status === 'Quality Check Complete' ||
+                        order.status === 'Dispatched with Courier'
+                          ? 'text-[#4E868B]'
+                          : ''
+                      }`}
+                    />
+                    <span>Quality Checked</span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[#8A6574]">
-                    <Truck className="w-3.5 h-3.5 shrink-0" />
+                  <div
+                    className={`flex items-center gap-1.5 ${
+                      order.status === 'Dispatched with Courier'
+                        ? 'text-[#2D1D24] font-medium'
+                        : 'text-[#8A6574]'
+                    }`}
+                  >
+                    <Truck
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        order.status === 'Dispatched with Courier' ? 'text-[#D1568C]' : ''
+                      }`}
+                    />
                     <span>Courier Dispatch</span>
                   </div>
                 </div>

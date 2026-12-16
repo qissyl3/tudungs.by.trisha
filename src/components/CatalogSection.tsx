@@ -12,6 +12,7 @@ interface CatalogSectionProps {
   category: CategoryFilter;
   fabric: FabricFilter;
   wishlist: string[];
+  catalogProducts?: Product[];
   onCategoryChange: (cat: CategoryFilter) => void;
   onFabricChange: (fab: FabricFilter) => void;
   onToggleWishlist: (productId: string) => void;
@@ -39,6 +40,7 @@ export function CatalogSection({
   category,
   fabric,
   wishlist,
+  catalogProducts,
   onCategoryChange,
   onFabricChange,
   onToggleWishlist,
@@ -49,9 +51,11 @@ export function CatalogSection({
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [showSavedOnly, setShowSavedOnly] = useState(false);
 
+  const sourceProducts = catalogProducts && catalogProducts.length > 0 ? catalogProducts : PRODUCTS;
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = PRODUCTS.filter((item) => {
+    const list = sourceProducts.filter((item) => {
       if (category !== 'All' && item.category !== category) return false;
       if (fabric !== 'All' && item.fabric !== fabric) return false;
       if (showSavedOnly && !wishlist.includes(item.id)) return false;
@@ -72,7 +76,7 @@ export function CatalogSection({
       return [...list].sort((a, b) => b.price - a.price);
     }
     return list;
-  }, [category, fabric, sortBy, searchQuery, showSavedOnly, wishlist]);
+  }, [sourceProducts, category, fabric, sortBy, searchQuery, showSavedOnly, wishlist]);
 
   const hasActiveFilters =
     category !== 'All' || fabric !== 'All' || searchQuery.trim() !== '' || showSavedOnly;
@@ -98,7 +102,7 @@ export function CatalogSection({
             </h1>
           </div>
           <p className="text-sm text-[#6B4A58] tabular-nums">
-            Showing {filteredProducts.length} of {PRODUCTS.length} pieces
+            Showing {filteredProducts.length} of {sourceProducts.length} pieces
           </p>
         </div>
 

@@ -1,0 +1,379 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == '2025471636@student.uitm.edu.my';
+    }
+
+    function staffDocExists(uid) {
+      return exists(/databases/$(database)/documents/staffDirectory/$(uid));
+    }
+
+    function staffDoc(uid) {
+      return get(/databases/$(database)/documents/staffDirectory/$(uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        staffDocExists(request.auth.uid) &&
+        staffDoc(request.auth.uid).active == true &&
+        staffDoc(request.auth.uid).role == 'Admin'
+      );
+    }
+
+    function isEmployee() {
+      return isAdmin() || (
+        isSignedIn() &&
+        staffDocExists(request.auth.uid) &&
+        staffDoc(request.auth.uid).active == true
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidStaffDirectory(data) {
+      return data.keys().hasAll([
+          'uid', 'staffCode', 'displayName', 'department', 'title',
+          'role', 'active', 'monthlyAllowanceRm', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'staffCode', 'displayName', 'department', 'title',
+          'role', 'active', 'monthlyAllowanceRm', 'avatarUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.staffCode is string && data.staffCode.size() >= 3 && data.staffCode.size() <= 20 && data.staffCode.matches('^[A-Z0-9\\-]+$') &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 60 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.role in ['Admin', 'Staff'] &&
+        data.active is bool &&
+        data.monthlyAllowanceRm is number && data.monthlyAllowanceRm >= 0 && data.monthlyAllowanceRm <= 2000 &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 240)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccessRequest(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'department', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'department', 'note', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 60 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+        data.status in ['Pending', 'Approved', 'Declined'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.keys().hasAll([
+          'productId', 'name', 'collection', 'category', 'fabric',
+          'price', 'stock', 'description', 'imageUrl', 'shadeName',
+          'shadeHex', 'active', 'updatedByUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'productId', 'name', 'collection', 'category', 'fabric',
+          'price', 'stock', 'dimensions', 'description', 'careInstructions',
+          'featuredTag', 'imageUrl', 'shadeName', 'shadeHex', 'active',
+          'updatedByUid', 'updatedAt'
+        ]) &&
+        isValidId(data.productId) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.collection is string && data.collection.size() >= 2 && data.collection.size() <= 60 &&
+        data.category in ['Bunga Series', 'Shimmer & Stripes', 'Sequin Pop', 'Classics'] &&
+        data.fabric in ['Floral Sheer Chiffon', 'Lurex Stripe Chiffon', 'Sequin Shimmer Shawl', 'Glitter Crinkle Shawl'] &&
+        data.price is number && data.price >= 0 && data.price <= 5000 &&
+        data.stock is number && data.stock >= 0 && data.stock <= 10000 &&
+        (!('dimensions' in data) || (data.dimensions is string && data.dimensions.size() <= 60)) &&
+        data.description is string && data.description.size() >= 3 && data.description.size() <= 500 &&
+        (!('careInstructions' in data) || (data.careInstructions is string && data.careInstructions.size() <= 240)) &&
+        (!('featuredTag' in data) || (data.featuredTag is string && data.featuredTag.size() <= 40)) &&
+        data.imageUrl is string && data.imageUrl.size() >= 2 && data.imageUrl.size() <= 240 &&
+        data.shadeName is string && data.shadeName.size() >= 2 && data.shadeName.size() <= 60 &&
+        data.shadeHex is string && data.shadeHex.size() >= 4 && data.shadeHex.size() <= 16 &&
+        data.active is bool &&
+        isValidId(data.updatedByUid) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudioOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'status', 'itemLines', 'subtotal', 'discount',
+          'shippingFee', 'giftWrap', 'total', 'paymentMethod',
+          'customerName', 'customerEmail', 'customerPhone', 'customerAddress',
+          'customerCity', 'customerPostcode', 'region', 'isStaffOrder',
+          'staffUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderNumber', 'status', 'itemLines', 'subtotal', 'discount',
+          'promoCode', 'shippingFee', 'giftWrap', 'total', 'paymentMethod',
+          'customerName', 'customerEmail', 'customerPhone', 'customerAddress',
+          'customerCity', 'customerPostcode', 'region', 'giftNote',
+          'isStaffOrder', 'staffUid', 'handledByName', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.orderNumber) &&
+        data.status in ['Confirmed — Preparing Parcel', 'Quality Check Complete', 'Dispatched with Courier'] &&
+        data.itemLines is list && data.itemLines.size() > 0 && data.itemLines.size() <= 25 && data.itemLines[0] is string && data.itemLines[0].size() <= 160 &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 50000 &&
+        data.discount is number && data.discount >= 0 && data.discount <= 50000 &&
+        (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 40)) &&
+        data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 500 &&
+        data.giftWrap is bool &&
+        data.total is number && data.total >= 0 && data.total <= 50000 &&
+        data.paymentMethod in ['fpx', 'card', 'cod'] &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+        data.customerEmail is string && data.customerEmail.size() >= 5 && data.customerEmail.size() <= 120 &&
+        data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 30 &&
+        data.customerAddress is string && data.customerAddress.size() >= 4 && data.customerAddress.size() <= 200 &&
+        data.customerCity is string && data.customerCity.size() >= 2 && data.customerCity.size() <= 80 &&
+        data.customerPostcode is string && data.customerPostcode.size() >= 3 && data.customerPostcode.size() <= 16 &&
+        data.region in ['peninsular', 'east'] &&
+        (!('giftNote' in data) || (data.giftNote is string && data.giftNote.size() <= 240)) &&
+        data.isStaffOrder is bool &&
+        isValidId(data.staffUid) &&
+        (!('handledByName' in data) || (data.handledByName is string && data.handledByName.size() <= 80)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'body', 'category', 'authorUid', 'authorName', 'authorRole', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'body', 'category', 'authorUid', 'authorName', 'authorRole', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() >= 3 && data.body.size() <= 600 &&
+        data.category in ['Operations', 'Campaign', 'Policy'] &&
+        isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+        data.authorRole is string && data.authorRole.size() >= 2 && data.authorRole.size() <= 60 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffRequest(data) {
+      return data.keys().hasAll(['staffUid', 'staffCode', 'staffName', 'type', 'subject', 'details', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['staffUid', 'staffCode', 'staffName', 'type', 'subject', 'details', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.staffUid) &&
+        data.staffCode is string && data.staffCode.size() >= 3 && data.staffCode.size() <= 20 && data.staffCode.matches('^[A-Z0-9\\-]+$') &&
+        data.staffName is string && data.staffName.size() >= 2 && data.staffName.size() <= 80 &&
+        data.type in ['Sample Pull', 'Leave / Shift Swap', 'Restock Flag'] &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 120 &&
+        data.details is string && data.details.size() >= 3 && data.details.size() <= 500 &&
+        data.status in ['Pending', 'Approved', 'Declined'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Non-PII Staff Directory
+    match /staffDirectory/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isEmployee());
+      allow list: if isEmployee();
+      allow create: if isValidId(uid) &&
+        isAdmin() &&
+        isValidStaffDirectory(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) &&
+        isAdmin() &&
+        isValidStaffDirectory(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'staffCode', 'displayName', 'department', 'title', 'role', 'active', 'monthlyAllowanceRm', 'avatarUrl', 'updatedAt'
+        ]);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Isolated Employee PII
+    match /staffPrivate/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) &&
+        (isOwner(uid) || isAdmin()) &&
+        isValidStaffPrivate(incoming()) &&
+        incoming().uid == uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) &&
+        (isOwner(uid) || isAdmin()) &&
+        isValidStaffPrivate(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Employee Access Onboarding Requests
+    match /accessRequests/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) &&
+        isOwner(uid) &&
+        isValidAccessRequest(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().status == 'Pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) &&
+        isValidAccessRequest(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          (isOwner(uid) && existing().status == 'Pending' && incoming().status == 'Pending' && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'note', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    // Live Inventory & Items (non-PII, publicly readable for storefront catalog & stock display)
+    match /inventory/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId) &&
+        isEmployee() &&
+        isValidInventoryItem(incoming()) &&
+        incoming().productId == productId &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) &&
+        isEmployee() &&
+        isValidInventoryItem(incoming()) &&
+        incoming().productId == existing().productId &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'collection', 'category', 'fabric', 'price', 'stock',
+          'dimensions', 'description', 'careInstructions', 'featuredTag',
+          'imageUrl', 'shadeName', 'shadeHex', 'active', 'updatedByUid', 'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Studio & Staff Orders (contains customer PII -> strictly scoped)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isEmployee() ||
+        (isSignedIn() && existing().staffUid == request.auth.uid)
+      );
+      allow list: if isEmployee() ||
+        (isSignedIn() && existing().staffUid == request.auth.uid);
+      allow create: if isValidId(orderId) &&
+        isEmployee() &&
+        isValidStudioOrder(incoming()) &&
+        incoming().orderNumber == orderId &&
+        incoming().staffUid == request.auth.uid &&
+        incoming().status == 'Confirmed — Preparing Parcel' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) &&
+        isEmployee() &&
+        isValidStudioOrder(incoming()) &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().staffUid == existing().staffUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().status != 'Dispatched with Courier' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'handledByName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Internal B2E Announcements
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isEmployee();
+      allow list: if isEmployee();
+      allow create: if isValidId(announcementId) &&
+        isEmployee() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(announcementId) &&
+        isEmployee() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().authorUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'updatedAt']))
+        );
+      allow delete: if isValidId(announcementId) && (isAdmin() || (isEmployee() && existing().authorUid == request.auth.uid));
+    }
+
+    // Internal B2E Staff Requests
+    match /staffRequests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        isAdmin() ||
+        (isEmployee() && existing().staffUid == request.auth.uid)
+      );
+      allow list: if isAdmin() ||
+        (isEmployee() && existing().staffUid == request.auth.uid);
+      allow create: if isValidId(requestId) &&
+        isEmployee() &&
+        isValidStaffRequest(incoming()) &&
+        incoming().staffUid == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) &&
+        isAdmin() &&
+        isValidStaffRequest(incoming()) &&
+        incoming().staffUid == existing().staffUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(requestId) && (
+        isAdmin() ||
+        (isEmployee() && existing().staffUid == request.auth.uid && existing().status == 'Pending')
+      );
+    }
+  }
+}

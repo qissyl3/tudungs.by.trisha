@@ -1,4 +1,4 @@
-export type PageView = 'home' | 'shop' | 'story' | 'feedback';
+export type PageView = 'home' | 'shop' | 'story' | 'feedback' | 'portal';
 
 export type ProductCategory =
   | 'Bunga Series'
@@ -56,6 +56,11 @@ export type ShippingRegion = 'peninsular' | 'east';
 
 export type PaymentMethod = 'fpx' | 'card' | 'cod';
 
+export type OrderStatus =
+  | 'Confirmed — Preparing Parcel'
+  | 'Quality Check Complete'
+  | 'Dispatched with Courier';
+
 export interface OrderCustomer {
   fullName: string;
   email: string;
@@ -70,7 +75,7 @@ export interface OrderCustomer {
 export interface OrderRecord {
   orderNumber: string;
   createdAt: string;
-  status: 'Confirmed — Preparing Parcel' | 'Quality Check Complete';
+  status: OrderStatus;
   items: CartItem[];
   subtotal: number;
   discount: number;
@@ -80,6 +85,8 @@ export interface OrderRecord {
   total: number;
   paymentMethod: PaymentMethod;
   customer: OrderCustomer;
+  handledBy?: string;
+  isStaffOrder?: boolean;
 }
 
 export interface FabricProfile {
@@ -102,4 +109,40 @@ export interface CustomerReview {
   productPurchased: string;
   rating: number;
   quote: string;
+}
+
+export type EmployeeRole = 'Admin' | 'Staff';
+
+export interface EmployeeProfile {
+  id: string;
+  staffCode: string;
+  name: string;
+  email: string;
+  department: string;
+  title: string;
+  role: EmployeeRole;
+  pin: string;
+  avatarUrl?: string;
+  monthlyAllowanceRm: number;
+}
+
+export interface StaffAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  authorName: string;
+  authorRole: string;
+  createdAt: string;
+  category: 'Operations' | 'Campaign' | 'Policy';
+}
+
+export interface StaffRequest {
+  id: string;
+  staffCode: string;
+  staffName: string;
+  type: 'Sample Pull' | 'Leave / Shift Swap' | 'Restock Flag';
+  subject: string;
+  details: string;
+  status: 'Pending' | 'Approved' | 'Declined';
+  createdAt: string;
 }

@@ -6,26 +6,29 @@ import type { PageView } from '../types/store';
 interface NavbarProps {
   activePage: PageView;
   bagCount: number;
+  isEmployeeSignedIn?: boolean;
   onNavigate: (page: PageView) => void;
   onOpenBag: () => void;
   onOpenTrackOrder: () => void;
 }
 
-const NAV_PAGES: { id: PageView; label: string }[] = [
-  { id: 'home', label: 'Home' },
-  { id: 'shop', label: 'Shop All' },
-  { id: 'story', label: 'About Us' },
-  { id: 'feedback', label: 'Feedback' },
-];
-
 export function Navbar({
   activePage,
   bagCount,
+  isEmployeeSignedIn = false,
   onNavigate,
   onOpenBag,
   onOpenTrackOrder,
 }: NavbarProps) {
   const [bannerDismissed, setBannerDismissed] = useState(false);
+
+  const navPages: { id: PageView; label: string }[] = [
+    { id: 'home', label: 'Home' },
+    { id: 'shop', label: 'Shop All' },
+    { id: 'story', label: 'About Us' },
+    { id: 'feedback', label: 'Feedback' },
+    { id: 'portal', label: isEmployeeSignedIn ? 'Staff Hub' : 'Staff Login' },
+  ];
 
   const navItemClass = (page: PageView) =>
     `underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
@@ -55,7 +58,7 @@ export function Navbar({
       )}
 
       <header className="sticky top-0 z-40 bg-[#FDF3F8]/95 backdrop-blur-md border-b border-[#F1C6D8]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
           {/* Zone 1: Brand Wordmark with Logo Mark */}
           <button
             type="button"
@@ -65,9 +68,9 @@ export function Navbar({
             <img
               src={LOGO_IMAGE_URL}
               alt="tudungs by trisha logo"
-              className="w-10 h-10 rounded-full object-cover border border-[#F1C6D8] bg-white shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-[#F1C6D8] bg-white shrink-0"
             />
-            <span className="font-display text-2xl font-semibold tracking-tight text-[#2D1D24]">
+            <span className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#2D1D24]">
               Tudungs.by.trisha
             </span>
           </button>
@@ -77,10 +80,11 @@ export function Navbar({
             aria-label="Primary navigation"
             className="hidden md:flex items-center gap-7 text-sm font-medium"
           >
-            {NAV_PAGES.map((item) => (
+            {navPages.map((item) => (
               <button
                 key={item.id}
                 type="button"
+                title={item.id === 'portal' && isEmployeeSignedIn ? 'Signed in to Staff Portal' : undefined}
                 onClick={() => onNavigate(item.id)}
                 className={navItemClass(item.id)}
               >
@@ -97,11 +101,11 @@ export function Navbar({
           </nav>
 
           {/* Zone 3: Primary Bag Action */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center shrink-0">
             <button
               type="button"
               onClick={onOpenBag}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#D1568C] hover:bg-[#BA3E75] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D1568C]"
+              className="px-3.5 sm:px-4 py-2 text-xs font-semibold text-white bg-[#D1568C] hover:bg-[#BA3E75] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D1568C]"
             >
               Bag ({bagCount})
             </button>
@@ -115,7 +119,7 @@ export function Navbar({
         className="md:hidden bg-[#FDF3F8]/95 border-b border-[#F1C6D8] px-4 py-2.5 overflow-x-auto"
       >
         <div className="flex items-center gap-2 min-w-max">
-          {NAV_PAGES.map((item) => {
+          {navPages.map((item) => {
             const active = activePage === item.id;
             return (
               <button

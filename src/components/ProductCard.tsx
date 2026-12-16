@@ -102,10 +102,11 @@ export function ProductCard({
         <div className="flex items-center gap-2 pt-1">
           <button
             type="button"
+            disabled={primaryShade.stock <= 0}
             onClick={handleAdd}
-            className="flex-1 py-2.5 px-4 bg-[#D1568C] hover:bg-[#BA3E75] text-white text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap"
+            className="flex-1 py-2.5 px-4 bg-[#D1568C] hover:bg-[#BA3E75] disabled:bg-[#D9B6C5] disabled:cursor-not-allowed text-white text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap"
           >
-            {justAdded ? 'Added to Bag' : 'Add To Cart'}
+            {primaryShade.stock <= 0 ? 'Out of Stock' : justAdded ? 'Added to Bag' : 'Add To Cart'}
           </button>
           <button
             type="button"

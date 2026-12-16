@@ -13,9 +13,14 @@ interface CheckoutModalProps {
   cart: CartItem[];
   shippingRegion: ShippingRegion;
   giftWrap: boolean;
+  employeeDefaults?: {
+    fullName: string;
+    email: string;
+  } | null;
   summary: {
     subtotal: number;
     discount: number;
+    discountLabel: string | null;
     shippingFee: number;
     giftFee: number;
     total: number;
@@ -36,6 +41,7 @@ export function CheckoutModal({
   cart,
   shippingRegion,
   giftWrap,
+  employeeDefaults,
   summary,
   onClose,
   onChangeRegion,
@@ -56,8 +62,13 @@ export function CheckoutModal({
     if (!open) {
       setConfirmedOrder(null);
       setErrorMsg(null);
+      return;
     }
-  }, [open]);
+    if (employeeDefaults) {
+      setFullName((prev) => prev || employeeDefaults.fullName);
+      setEmail((prev) => prev || employeeDefaults.email);
+    }
+  }, [open, employeeDefaults]);
 
   useEffect(() => {
     if (!open) return;
@@ -405,7 +416,7 @@ export function CheckoutModal({
                   </div>
                   {summary.discount > 0 && (
                     <div className="flex justify-between text-[#4E868B] font-medium">
-                      <dt>Promo Discount</dt>
+                      <dt>{summary.discountLabel ?? 'Promo Discount'}</dt>
                       <dd className="tabular-nums">- RM {summary.discount.toFixed(2)}</dd>
                     </div>
                   )}

@@ -92,6 +92,14 @@ export function HeroSection({ onNavigate, onOpenTrackOrder }: HeroSectionProps) 
                 >
                   Track Your Order
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('portal')}
+                  className="text-sm font-semibold text-[#6B4A58] hover:text-[#BA3E75] underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Staff Login
+                </button>
               </div>
             </div>
           </div>
